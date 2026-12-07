@@ -1,8 +1,7 @@
-﻿<main class="shell">
+<main class="shell">
   <header>
-    <h1>23206 Customer Satisfaction Prediction</h1>
-    <p>E-Commerce (Olist) - Random Forest model</p>
-
+    <h1>Customer Satisfaction Prediction</h1>
+    <p>E-Commerce (Olist) - Random Forest model with explainable AI (SHAP)</p>
   </header>
   @if (deployedStatic) {
     <aside class="notice">Static GitHub Pages demo only. Predictions require Flask + Angular running locally.</aside>
@@ -31,7 +30,9 @@
       {{loading ? 'Predicting...' : 'Run prediction'}}
     </button>
   </form>
+
   @if (error) { <p class="error" role="alert">{{error}}</p> }
+
   @if (result) {
     <section class="result">
       <h2>Result</h2>
@@ -41,5 +42,26 @@
       }
       <p class="disc">{{result.disclaimer}}</p>
     </section>
+
+    @if (result.explanations?.length) {
+      <section class="why">
+        <h2>Why this result?</h2>
+        <p class="why-sub">Top factors that pushed this prediction. Green pushed toward happy, red toward unhappy.</p>
+        @for (e of result.explanations; track e.feature) {
+          <div class="exp-row">
+            <span class="exp-name">{{e.label}}</span>
+            <span class="exp-bar-wrap">
+              <span class="exp-bar"
+                    [class.happy]="e.direction === 'happy'"
+                    [class.unhappy]="e.direction === 'unhappy'"
+                    [style.width.%]="abs(e.contribution) / maxAbs * 100"></span>
+            </span>
+            <span class="exp-val" [class.happy]="e.direction === 'happy'" [class.unhappy]="e.direction === 'unhappy'">
+              {{e.direction === 'happy' ? '+' : '-'}}{{abs(e.contribution).toFixed(3)}}
+            </span>
+          </div>
+        }
+      </section>
+    }
   }
 </main>

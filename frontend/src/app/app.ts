@@ -1,4 +1,4 @@
-﻿import { Component, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FEATURES, Feature } from './feature-schema';
@@ -18,6 +18,8 @@ export class App {
   loading = false;
   error = '';
   result: PredictionResponse | null = null;
+  maxAbs = 1;                       // for sizing the explanation bars
+  readonly abs = Math.abs;
   private api = inject(PredictionService);
   private cdr = inject(ChangeDetectorRef);
 
@@ -53,7 +55,13 @@ export class App {
     }
     this.loading = true;
     this.api.predict(payload).subscribe({
-      next: result => { this.result = result; this.loading = false; this.cdr.markForCheck(); },
+      next: result => {
+        this.result = result;
+        if (result.explanations?.length) {
+          this.maxAbs = Math.max(...result.explanations.map(e => Math.abs(e.contribution))) || 1;
+        }
+        this.loading = false; this.cdr.markForCheck();
+      },
       error: err => {
         this.error = `API error ${err.status || ''}: ` +
           (err.error?.error || err.message || 'Check Flask terminal');

@@ -2,11 +2,19 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
+export interface Explanation {
+  feature: string;
+  label: string;
+  contribution: number;
+  direction: 'happy' | 'unhappy';
+}
+
 export interface PredictionResponse {
   prediction: string | number;
   task: string;
   probabilities?: number[];
   disclaimer?: string;
+  explanations?: Explanation[];   // NOVELTY: per-feature SHAP contributions
 }
 
 @Injectable({ providedIn: 'root' })

@@ -1,4 +1,4 @@
-﻿* { box-sizing: border-box; }
+* { box-sizing: border-box; }
 .shell { max-width: 960px; margin: 32px auto; padding: 24px; font-family: Arial, sans-serif; color: #19304a; }
 header { border-bottom: 3px solid #2a6a9c; margin-bottom: 24px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; margin: 20px 0; }
@@ -10,3 +10,16 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .error { color: #a01728; font-weight: bold; }
 .result { margin-top: 24px; background: #edf6fc; padding: 18px; border-radius: 8px; }
 .disc { font-size: 13px; color: #5a6b7a; }
+
+/* ---- NOVELTY: explainability box ---- */
+.why { margin-top: 20px; background: #f7fafc; border: 1px solid #d9e4ee; padding: 18px; border-radius: 8px; }
+.why-sub { font-size: 13px; color: #5a6b7a; margin-top: 4px; }
+.exp-row { display: grid; grid-template-columns: 170px 1fr 70px; align-items: center; gap: 12px; margin: 8px 0; }
+.exp-name { font-weight: 600; font-size: 14px; }
+.exp-bar-wrap { background: #e6edf3; border-radius: 4px; height: 16px; overflow: hidden; }
+.exp-bar { display: block; height: 100%; border-radius: 4px; }
+.exp-bar.happy { background: #2e8b57; }
+.exp-bar.unhappy { background: #c0392b; }
+.exp-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13px; }
+.exp-val.happy { color: #2e8b57; }
+.exp-val.unhappy { color: #c0392b; }
