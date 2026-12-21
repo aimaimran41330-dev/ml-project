@@ -1,0 +1,61 @@
+name: Backend CI (PHP)
+
+# Runs ONLY when the PHP backend changes, so a failure here never touches the frontend pipeline.
+on:
+  push:
+    branches: [main, develop, "feature/**"]
+    paths:
+      - "backend-php/**"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "backend-php/**"
+      - ".github/workflows/backend-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  php-api:
+    name: PHP lint, PHPStan, PHPUnit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend-php
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: curl, mbstring, pdo_sqlite, sqlite3
+          tools: composer:v2
+          coverage: none
+
+      - name: Validate composer.json
+        run: composer validate --no-check-lock
+
+      - name: Install dependencies (composer install)
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Syntax check (php -l)
+        run: composer lint
+
+      - name: Static analysis (PHPStan level 6)
+        run: composer stan
+
+      - name: Unit tests (PHPUnit)
+        run: mkdir -p build && vendor/bin/phpunit --log-junit build/junit.xml
+
+      - name: Package build artifact
+        run: tar -czf build/php-api.tar.gz composer.json src public docker Dockerfile
+
+      - name: Archive build artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: php-api-build
+          path: |
+            backend-php/build/junit.xml
+            backend-php/build/php-api.tar.gz

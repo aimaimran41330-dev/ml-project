@@ -4,3 +4,7 @@ __pycache__/
 venv/
 .pytest_cache/
 tests/
+make_payload.py
+test_payload.json
+.env
+.git

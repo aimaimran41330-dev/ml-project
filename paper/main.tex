@@ -1,0 +1,116 @@
+\documentclass[journal]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{cite}
+\usepackage{amsmath}
+
+% Every TODO is printed in red so nothing unfinished is submitted by accident.
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\begin{document}
+
+\title{Explainable Customer Satisfaction Prediction on Brazilian E-Commerce Data with a Reproducible PHP, Angular and Docker Deployment Pipeline}
+
+\author{Aima~Imran,~\IEEEmembership{Student,~Department of Creative Technologies, Air University, Islamabad, Pakistan}%
+\thanks{Roll No.\ 232046. Manuscript prepared for the DevOps capstone, BSSE Semester VII, Fall 2026. Contact: \todo{e-mail address}.}}
+
+\markboth{DevOps and Reproducible Research Capstone, December 2026}{Imran: Explainable Customer Satisfaction Prediction}
+\maketitle
+
+\begin{abstract}
+Online retailers need to know early whether an order will leave a customer satisfied. We predict whether an Olist order receives a positive review (score of four or five) from order, payment, product and delivery attributes. A Random Forest classifier is used as the main model, and we add SHAP explanations so that every prediction shows which inputs pushed the result towards ``happy'' or ``unhappy''. The research model is served by a Flask microservice, orchestrated by a PHP API (authentication, order catalogue and saved results) and presented in an Angular interface. The platform is containerised with Docker Compose, validated by three GitHub Actions pipelines (independent PHP and Angular pipelines plus a combined end-to-end gate), hosted on AWS EC2 and configured with Ansible. On the held-out test set, Random Forest reached an accuracy of 0.780 and an F1-score of 0.857. \todo{state the final deployed-model metrics once confirmed}
+\end{abstract}
+
+\begin{IEEEkeywords}
+customer satisfaction, Random Forest, SHAP, explainable AI, Docker, GitHub Actions, reproducibility
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{C}{ustomer} reviews influence repeat purchases and a seller's reputation. A model that estimates satisfaction before a review is written lets a shop react early, for example by contacting a customer whose parcel is late. Two problems limit the practical use of such models in student and research projects: predictions are rarely explained, and the software around the model is rarely reproducible. This work addresses both. Our contributions are: (i) a satisfaction classifier trained on the public Olist data, (ii) a SHAP-based explanation shown with every prediction, and (iii) a documented, containerised and automatically tested deployment on AWS.
+
+\section{Related Work and Baseline}
+The baseline study of Zaghloul \cite{zaghloul2024} applies classical classifiers to the Olist data and reports about 92\% accuracy for a Random Forest \cite{breiman2001}. \todo{summarise the baseline paper's method and why its setting differs from ours}. Our experiment uses the same model family but a different input set and an explicit held-out evaluation, and it adds explainability with SHAP \cite{lundberg2017}.
+
+\section{Dataset and Preprocessing}
+We use the Brazilian e-commerce public dataset released by Olist \cite{olist}, which links orders, order items, customers, products, payments and reviews. The target is binary: an order is \emph{happy} when its review score is at least four, otherwise \emph{unhappy}. The deployed model uses 15 inputs (Table~\ref{tab:features}); delivery time and estimated delivery time are derived from purchase and delivery timestamps. Rows with missing values or unseen categories are removed. The repository contains a processed sample (\texttt{dataset/sample\_orders.csv}) created by \texttt{dataset/preprocess.py}; the raw files are not stored in Git because of their size. \todo{insert final row counts after cleaning}
+
+\begin{table}[t]
+\caption{Model inputs.}
+\label{tab:features}
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Group & Inputs \\
+\midrule
+Price and freight & price, freight\_value \\
+Product & weight, length, height, width, category \\
+Payment & installments, payment\_value, payment\_type \\
+Delivery & delivery\_days, estimated\_days \\
+Order & purchase\_month, order\_status, customer\_state \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Methodology}
+\subsection{Models and evaluation}
+Logistic Regression, Decision Tree, Random Forest and XGBoost were compared on a held-out test set of 22{,}342 orders (5{,}466 unhappy and 16{,}876 happy). We report accuracy, precision, recall, F1-score and ROC-AUC with ``happy'' as the positive class. Random Forest was chosen because it had the best F1-score and works directly with SHAP's tree explainer. The implementation uses scikit-learn \cite{pedregosa2011}.
+
+\subsection{Novel contribution: explainable predictions}
+For every request the ML service computes SHAP values for the predicted case, keeps the six largest contributions and returns them with the probability. The interface draws them as green (towards happy) and red (towards unhappy) bars. This turns a bare label into a statement such as ``a cancelled order status was the strongest reason for an unhappy prediction''.
+
+\section{System Architecture, DevOps Pipeline and Reproducibility}
+\subsection{Architecture}
+Fig.~\ref{fig:arch} shows the runtime. The browser loads the Angular application from nginx. Calls to \texttt{/api} are proxied to a PHP~8.3 service that handles registration, login (bearer tokens stored as hashes), the order catalogue, input validation and saved predictions in SQLite. The PHP service calls the Flask ML service over the internal Docker network; only nginx is published on a public port. Cross-origin access is restricted by an allow-list of origins in the PHP API.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/architecture.png}
+\caption{Runtime architecture of the platform.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Containers}
+Each tier has its own Dockerfile and \texttt{.dockerignore}: a multi-stage PHP image (Composer stage and Apache runtime), a Python image with the model bundle, and a multi-stage Angular image served by nginx. A single \texttt{compose.yaml} defines the three services on a bridge network with health checks and start-up ordering, and all configuration is read from environment variables (\texttt{.env.example}). Images are tagged \texttt{1.0.0} and \texttt{latest}. The whole stack starts with \texttt{docker compose up -d --build}.
+
+\subsection{Continuous integration}
+Three GitHub Actions workflows are used. The PHP pipeline runs only for changes under \texttt{backend-php/}: Composer install, \texttt{php -l}, PHPStan (level 6) and 24 PHPUnit tests. The Angular pipeline runs only for changes under \texttt{frontend/}: \texttt{npm ci}, ESLint, 12 unit tests and a production build. Because the workflows use path filters, a failure in one tier is reported without changing the status of the other. A third, combined pipeline starts all containers with Docker Compose and executes 26 curl-based assertions covering registration, login, catalogue listing and details, prediction with SHAP output, validation errors, saved results, CORS and logout. The deployment job depends on this gate and is therefore skipped when any assertion fails. \todo{add the URLs and screenshots of the three green runs}
+
+\subsection{AWS EC2 deployment and Ansible}
+The stack is deployed on an Ubuntu EC2 instance with Docker Engine and the Compose plugin. The security group allows SSH only from the administrator's address and HTTP/HTTPS from the internet; the PHP and ML ports are bound to the loopback interface and are not reachable from outside. \todo{instance type, region, public address, measured start-up time and idle memory} An idempotent Ansible playbook installs and verifies \texttt{htop}, \texttt{curl} and \texttt{net-tools} in every running container; a second execution reports no changes. \todo{paste the playbook output from the EC2 run}
+
+\subsection{Reproducibility checklist}
+All source code, the dataset sample with its preprocessing script, workflows, Compose and Ansible files, and the LaTeX sources are in one GitHub repository. Package versions are pinned (\texttt{requirements.txt}, \texttt{package-lock.json}, Docker base-image tags), secrets are not committed, and the README gives the commands to rebuild every part. A successful image build shows that the configured images build; it is not evidence of model accuracy or of production readiness.
+
+\section{Results and Discussion}
+Table~\ref{tab:results} lists the comparison on the held-out test set from our experiment notebook. Random Forest achieved the best F1-score (0.857) and accuracy (0.780). The confusion matrix of the Random Forest is $\begin{bmatrix}2791 & 2675\\ 2230 & 14646\end{bmatrix}$: recall for the happy class is 0.87, while recall for the unhappy class is only 0.51, which is expected with a 75\% happy majority. XGBoost obtained a slightly higher ROC-AUC (0.762 against 0.753). Our accuracy is lower than the roughly 92\% reported in the baseline; \todo{explain the difference, for example other split, features or class balancing}. The notebook figures were produced with the full engineered feature set; \todo{re-evaluate the deployed 15-input bundle and report its metrics here}.
+
+\begin{table}[t]
+\caption{Test-set results (positive class: happy).}
+\label{tab:results}
+\centering
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & Acc. & Prec. & Rec. & F1 & AUC \\
+\midrule
+Logistic Regression & 0.747 & 0.838 & 0.825 & 0.831 & 0.711 \\
+Decision Tree & 0.744 & 0.843 & 0.813 & 0.828 & 0.720 \\
+Random Forest & \textbf{0.780} & 0.846 & 0.868 & \textbf{0.857} & 0.753 \\
+XGBoost & 0.770 & 0.858 & 0.833 & 0.845 & \textbf{0.762} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations and Future Work}
+The service uses the Flask development server and SQLite, which is adequate for a demonstration but not for heavy traffic; a production setup would use a WSGI server and a managed database, TLS and image publishing to a registry. The model uses structured inputs only; review text, model comparison with threshold tuning for the unhappy class, and a hosted public inference endpoint for the static demo remain future work.
+
+\section{Conclusion}
+We built an explainable satisfaction predictor and wrapped it in a reproducible, tested and containerised platform with a PHP API, an Angular interface, three CI pipelines, AWS hosting and Ansible-based configuration. The repository contains everything needed to repeat the experiment and the deployment.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

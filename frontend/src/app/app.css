@@ -23,3 +23,21 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .exp-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13px; }
 .exp-val.happy { color: #2e8b57; }
 .exp-val.unhappy { color: #c0392b; }
+
+/* ---- Capstone: PHP API UI (auth, catalog, history) ---- */
+.student { font-weight: 600; color: #17659a; }
+.card { margin: 20px 0; background: #f7fafc; border: 1px solid #d9e4ee; padding: 18px; border-radius: 8px; }
+.auth form { display: grid; gap: 14px; max-width: 360px; margin-top: 14px; }
+.tabs { display: flex; gap: 8px; }
+.tabs button { background: #e6edf3; color: #19304a; }
+.tabs button.active { background: #17659a; color: #fff; }
+.userbar { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #d9e4ee; white-space: nowrap; }
+.small { padding: 6px 12px; font-size: 13px; }
+.pager { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
+.hint { color: #5a6b7a; font-size: 14px; }
+
+.field { display: grid; gap: 7px; }
+.field label { font-weight: 600; }

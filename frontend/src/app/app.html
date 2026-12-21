@@ -4,65 +4,146 @@
     <p>E-Commerce (Olist) - Random Forest model with explainable AI (SHAP)</p>
     <p class="student"><strong>Aima Imran</strong> | Roll No: 232046</p>
   </header>
+
   @if (deployedStatic) {
-    <aside class="notice">Static GitHub Pages demo only. Predictions require Flask + Angular running locally.</aside>
+    <aside class="notice">Static GitHub Pages demo only. Login, catalog and predictions need the PHP API and ML service, which run in Docker (locally or on AWS EC2).</aside>
+  } @else if (!api.loggedIn()) {
+    <section class="card auth">
+      <div class="tabs">
+        <button type="button" [class.active]="authMode() === 'login'" (click)="setMode('login')">Log in</button>
+        <button type="button" [class.active]="authMode() === 'register'" (click)="setMode('register')">Register</button>
+      </div>
+      <form (ngSubmit)="submitAuth()">
+        <label>Username
+          <input name="username" [(ngModel)]="username" autocomplete="username" required />
+        </label>
+        <label>Password (8+ characters)
+          <input name="password" type="password" [(ngModel)]="password"
+            [attr.autocomplete]="authMode() === 'login' ? 'current-password' : 'new-password'" required />
+        </label>
+        <button type="submit">{{ authMode() === 'login' ? 'Log in' : 'Create account' }}</button>
+      </form>
+      @if (authMessage()) { <p class="error" role="alert">{{ authMessage() }}</p> }
+    </section>
+  } @else {
+    <section class="userbar">
+      <span>Signed in as <strong>{{ api.username() }}</strong></span>
+      <button type="button" (click)="logout()">Log out</button>
+    </section>
+
+    <section class="card">
+      <h2>Order catalog ({{ ordersTotal() }} records &middot; {{ dataset() }})</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Order</th><th>State</th><th>Status</th><th>Price</th><th>Delivery</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (o of orders(); track o.order_id) {
+              <tr>
+                <td>{{ o.order_id }}</td>
+                <td>{{ o.customer_state }}</td>
+                <td>{{ o.order_status }}</td>
+                <td>{{ o.price }}</td>
+                <td>{{ o.delivery_days }} / {{ o.estimated_days }} d</td>
+                <td><button type="button" class="small" (click)="useOrder(o)">Use in form</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button type="button" class="small" [disabled]="ordersPage() <= 1" (click)="loadOrders(ordersPage() - 1)">Previous</button>
+        <span>Page {{ ordersPage() }} of {{ lastPage() }}</span>
+        <button type="button" class="small" [disabled]="ordersPage() >= lastPage()" (click)="loadOrders(ordersPage() + 1)">Next</button>
+      </div>
+    </section>
   }
+
   <form (ngSubmit)="submit()">
-    <h2>Order details ({{fields.length}} inputs)</h2>
+    <h2>Order details ({{ fields.length }} inputs)</h2>
+    @if (selectedOrder()) { <p class="hint">Using catalog order <strong>{{ selectedOrder() }}</strong></p> }
     <div class="grid">
       @for (field of fields; track field.name) {
-        <label>{{field.label}}
+        <div class="field">
+          <label [for]="field.name">{{ field.label }}</label>
           @if (field.kind === 'number') {
-            <input type="number" step="any" [name]="field.name"
+            <input type="number" step="any" [id]="field.name" [name]="field.name"
               [min]="field.min ?? null" [max]="field.max ?? null"
               [(ngModel)]="values[field.name]" [required]="field.required" />
           } @else {
-            <select [name]="field.name" [(ngModel)]="values[field.name]" [required]="field.required">
+            <select [id]="field.name" [name]="field.name" [(ngModel)]="values[field.name]" [required]="field.required">
               <option [ngValue]="null">Select a value</option>
               @for (option of field.options ?? []; track option) {
-                <option [ngValue]="option">{{option}}</option>
+                <option [ngValue]="option">{{ option }}</option>
               }
             </select>
           }
-        </label>
+        </div>
       }
     </div>
-    <button type="submit" [disabled]="loading || deployedStatic">
-      {{loading ? 'Predicting...' : 'Run prediction'}}
+    <button type="submit" [disabled]="loading() || deployedStatic || !api.loggedIn()">
+      {{ loading() ? 'Predicting...' : 'Run prediction' }}
     </button>
   </form>
 
-  @if (error) { <p class="error" role="alert">{{error}}</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
 
-  @if (result) {
+  @if (result(); as r) {
     <section class="result">
       <h2>Result</h2>
-      <p><strong>{{result.prediction === 1 ? 'Happy customer (satisfied)' : 'Unhappy customer (not satisfied)'}}</strong></p>
-      @if (result.probabilities) {
-        <p>Probability - unhappy: {{(result.probabilities[0] * 100).toFixed(1)}}% - happy: {{(result.probabilities[1] * 100).toFixed(1)}}%</p>
+      <p><strong>{{ r.label === 'happy' ? 'Happy customer (satisfied)' : 'Unhappy customer (not satisfied)' }}</strong></p>
+      @if (r.probabilities; as p) {
+        <p>Probability - unhappy: {{ (p[0] * 100).toFixed(1) }}% - happy: {{ (p[1] * 100).toFixed(1) }}%</p>
       }
-      <p class="disc">{{result.disclaimer}}</p>
+      <p class="disc">Saved as prediction #{{ r.id }} &middot; served by {{ r.served_by }} &middot; {{ r.disclaimer }}</p>
     </section>
 
-    @if (result.explanations?.length) {
+    @if (r.explanations?.length) {
       <section class="why">
         <h2>Why this result?</h2>
         <p class="why-sub">Top factors that pushed this prediction. Green pushed toward happy, red toward unhappy.</p>
-        @for (e of result.explanations; track e.feature) {
+        @for (e of r.explanations; track e.feature) {
           <div class="exp-row">
-            <span class="exp-name">{{e.label}}</span>
+            <span class="exp-name">{{ e.label }}</span>
             <span class="exp-bar-wrap">
               <span class="exp-bar"
                     [class.happy]="e.direction === 'happy'"
                     [class.unhappy]="e.direction === 'unhappy'"
-                    [style.width.%]="abs(e.contribution) / maxAbs * 100"></span>
+                    [style.width.%]="abs(e.contribution) / maxAbs() * 100"></span>
             </span>
             <span class="exp-val" [class.happy]="e.direction === 'happy'" [class.unhappy]="e.direction === 'unhappy'">
-              {{e.direction === 'happy' ? '+' : '-'}}{{abs(e.contribution).toFixed(3)}}
+              {{ e.direction === 'happy' ? '+' : '-' }}{{ abs(e.contribution).toFixed(3) }}
             </span>
           </div>
         }
       </section>
     }
+  }
+
+  @if (api.loggedIn() && !deployedStatic) {
+    <section class="card">
+      <h2>My saved predictions</h2>
+      @if (history().length === 0) {
+        <p class="hint">No predictions yet.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Order</th><th>Result</th><th>P(happy)</th><th>When (UTC)</th></tr></thead>
+            <tbody>
+              @for (h of history(); track h.id) {
+                <tr>
+                  <td>{{ h.id }}</td>
+                  <td>{{ h.order_id ?? '-' }}</td>
+                  <td>{{ h.label }}</td>
+                  <td>{{ h.happy_probability === null ? '-' : (h.happy_probability * 100).toFixed(1) + '%' }}</td>
+                  <td>{{ h.created_at }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
   }
 </main>

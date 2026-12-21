@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import joblib
 import numpy as np
@@ -5,7 +6,8 @@ import pandas as pd
 from flask import Flask, jsonify, request
 
 BASE = Path(__file__).resolve().parent
-BUNDLE = joblib.load(BASE / "models/model_bundle.joblib")
+BUNDLE_PATH = Path(os.environ.get("MODEL_BUNDLE_PATH", BASE / "models/model_bundle.joblib"))
+BUNDLE = joblib.load(BUNDLE_PATH)
 MODEL = BUNDLE["pipeline"]
 FEATURES = BUNDLE["features"]
 TASK = BUNDLE.get("task", "classification")
