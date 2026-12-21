@@ -1,4 +1,4 @@
-export type Feature = {
+export interface Feature {
   name: string;
   label: string;
   kind: 'number' | 'category';
@@ -6,7 +6,7 @@ export type Feature = {
   options?: string[];
   min?: number;
   max?: number;
-};
+}
 
 export const FEATURES: Feature[] = [
   { name: 'price', label: 'Price (BRL)', kind: 'number', required: true, min: 0 },

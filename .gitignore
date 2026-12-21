@@ -1,13 +1,39 @@
+# Python / ML
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+# Secrets and local config
 .env
+# Angular
 frontend/node_modules/
 frontend/dist/
 frontend/.angular/
+frontend/out-tsc/
+# PHP
+backend-php/vendor/
+backend-php/.phpunit.cache/
+backend-php/.phpunit.result.cache
+backend-php/var/
+*.sqlite
+# OS / logs
 Thumbs.db
+.DS_Store
 *.log
+# Raw datasets stay out of Git (too large). Only the processed sample in dataset/ is committed.
 data/
 *.csv
+!dataset/*.csv
 archive.zip
+# LaTeX build files (the compiled PDF in paper/ is kept)
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+# Ansible
+ansible/*.retry
